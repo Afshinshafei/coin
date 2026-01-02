@@ -74,6 +74,13 @@ body {
     box-shadow: 0 4px 20px rgba(255, 215, 0, 0.4);
     text-transform: uppercase;
     letter-spacing: 0.1rem;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    position: relative;
+    z-index: 1001;
+    pointer-events: auto;
 }
 
 #start-btn:hover {
@@ -83,6 +90,12 @@ body {
 
 #start-btn:active {
     transform: translateY(0);
+}
+
+#start-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    pointer-events: none;
 }
 
 /* Game UI Overlay */

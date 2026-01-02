@@ -115,82 +115,221 @@ AFRAME.registerComponent('ar-hit-test', {
     // Initialize
     function init() {
         console.log('Initializing Coin Hunter AR');
+        console.log('Start button:', startBtn);
+        console.log('AR Scene:', arScene);
         
-        startBtn.addEventListener('click', startAR);
+        // Check if elements exist
+        if (!startBtn) {
+            console.error('Start button not found!');
+            return;
+        }
+        
+        if (!arScene) {
+            console.error('AR scene not found!');
+            return;
+        }
+        
+        // Add multiple event listeners to ensure click works
+        startBtn.addEventListener('click', function(e) {
+            console.log('Button clicked via addEventListener');
+            e.preventDefault();
+            e.stopPropagation();
+            startAR();
+        });
+        
+        startBtn.addEventListener('touchend', function(e) {
+            console.log('Button touched via touchend');
+            e.preventDefault();
+            e.stopPropagation();
+            startAR();
+        });
+        
+        // Also try onclick as fallback
+        startBtn.onclick = function(e) {
+            console.log('Button clicked via onclick');
+            e.preventDefault();
+            e.stopPropagation();
+            startAR();
+        };
         
         // Listen for AR session events
-        arScene.addEventListener('enter-vr', onEnterAR);
-        arScene.addEventListener('exit-vr', onExitAR);
-        
-        // Set up hit test handling
-        arScene.addEventListener('ar-hit-test-select', onHitTestSelect);
+        if (arScene) {
+            arScene.addEventListener('enter-vr', onEnterAR);
+            arScene.addEventListener('exit-vr', onExitAR);
+            arScene.addEventListener('ar-hit-test-select', onHitTestSelect);
+        }
         
         console.log('Coin Hunter AR initialized');
     }
 
     // Start AR Session
     async function startAR() {
-        console.log('Start AR button clicked');
+        console.log('=== START AR CALLED ===');
+        console.log('Navigator XR:', navigator.xr);
+        console.log('User Agent:', navigator.userAgent);
+        
+        // Show immediate feedback
+        showMessage('Starting AR...', 2000);
+        startBtn.disabled = true;
+        startBtn.textContent = 'LOADING...';
         
         // Check for WebXR support
         if (!navigator.xr) {
-            showMessage('WebXR not supported. Please use an AR-capable device with Chrome or Safari.');
-            console.error('WebXR not available');
+            console.error('WebXR not available in navigator.xr');
+            showMessage('WebXR not supported. iOS Safari requires iOS 13+ with ARKit.');
+            startBtn.disabled = false;
+            startBtn.textContent = 'START AR';
             return;
         }
 
         try {
+            console.log('Checking AR support...');
             // Check if AR is supported
-            const supported = await navigator.xr.isSessionSupported('immersive-ar');
-            console.log('AR supported:', supported);
+            let supported = false;
+            try {
+                supported = await navigator.xr.isSessionSupported('immersive-ar');
+                console.log('AR supported check result:', supported);
+            } catch (checkError) {
+                console.error('Error checking AR support:', checkError);
+                // On iOS, sometimes we need to try anyway
+                if (navigator.userAgent.match(/iPhone|iPad|iPod/i)) {
+                    console.log('iOS detected, attempting AR anyway');
+                    supported = true; // Try anyway on iOS
+                } else {
+                    throw checkError;
+                }
+            }
             
             if (!supported) {
-                showMessage('AR not supported on this device. Try Chrome on Android or Safari on iOS.');
+                showMessage('AR not supported. Use Safari on iOS 13+ or Chrome on Android.');
                 console.error('AR not supported');
+                startBtn.disabled = false;
+                startBtn.textContent = 'START AR';
                 return;
             }
 
+            console.log('AR is supported, proceeding...');
+
             // Hide start screen and show AR scene
-            startScreen.classList.add('hidden');
-            arScene.classList.remove('hidden');
-            gameUI.classList.remove('hidden');
+            if (startScreen) startScreen.classList.add('hidden');
+            if (arScene) arScene.classList.remove('hidden');
+            if (gameUI) gameUI.classList.remove('hidden');
+
+            console.log('Scene visibility updated');
 
             // Wait for scene to be ready, then enter VR
-            if (arScene.hasLoaded) {
+            const tryEnterAR = () => {
+                console.log('Attempting to enter AR mode');
                 enterARMode();
+            };
+
+            if (arScene.hasLoaded) {
+                console.log('Scene already loaded');
+                setTimeout(tryEnterAR, 500);
             } else {
-                arScene.addEventListener('loaded', enterARMode, { once: true });
+                console.log('Waiting for scene to load...');
+                arScene.addEventListener('loaded', () => {
+                    console.log('Scene loaded event fired');
+                    setTimeout(tryEnterAR, 500);
+                }, { once: true });
+                
+                // Fallback timeout
+                setTimeout(() => {
+                    console.log('Scene load timeout, trying anyway');
+                    tryEnterAR();
+                }, 3000);
             }
             
         } catch (e) {
             console.error('Error starting AR:', e);
-            showMessage('Error starting AR: ' + e.message);
-            startScreen.classList.remove('hidden');
-            arScene.classList.add('hidden');
-            gameUI.classList.add('hidden');
+            console.error('Error stack:', e.stack);
+            showMessage('Error: ' + (e.message || 'Unknown error. Check console.'));
+            if (startScreen) startScreen.classList.remove('hidden');
+            if (arScene) arScene.classList.add('hidden');
+            if (gameUI) gameUI.classList.add('hidden');
+            startBtn.disabled = false;
+            startBtn.textContent = 'START AR';
         }
     }
+    
+    // Expose startAR globally for HTML onclick fallback
+    window.gameStartAR = startAR;
 
     // Enter AR mode
     function enterARMode() {
-        console.log('Scene loaded, entering AR mode');
+        console.log('=== ENTER AR MODE ===');
+        console.log('AR Scene element:', arScene);
+        console.log('AR Scene methods:', Object.getOwnPropertyNames(arScene));
         
-        setTimeout(() => {
-            // Try to trigger AR session
-            const enterVRButton = document.querySelector('.a-enter-vr-button');
-            if (enterVRButton) {
-                console.log('Found VR button, clicking it');
-                enterVRButton.click();
-            } else {
-                console.log('Calling enterVR method directly');
-                if (arScene.enterVR) {
+        // Multiple attempts to start AR
+        const attempts = [
+            () => {
+                console.log('Attempt 1: Looking for VR button');
+                const enterVRButton = document.querySelector('.a-enter-vr-button');
+                if (enterVRButton) {
+                    console.log('Found VR button, clicking it');
+                    enterVRButton.style.display = 'block';
+                    enterVRButton.click();
+                    return true;
+                }
+                return false;
+            },
+            () => {
+                console.log('Attempt 2: Calling enterVR method');
+                if (arScene && typeof arScene.enterVR === 'function') {
+                    console.log('Calling enterVR()');
                     arScene.enterVR();
-                } else {
-                    console.error('enterVR method not found');
-                    showMessage('Failed to start AR. Please refresh the page.');
+                    return true;
+                }
+                return false;
+            },
+            () => {
+                console.log('Attempt 3: Calling enterAR method');
+                if (arScene && typeof arScene.enterAR === 'function') {
+                    console.log('Calling enterAR()');
+                    arScene.enterAR();
+                    return true;
+                }
+                return false;
+            },
+            () => {
+                console.log('Attempt 4: Using XR session directly');
+                if (navigator.xr && arScene.renderer && arScene.renderer.xr) {
+                    navigator.xr.requestSession('immersive-ar', {
+                        requiredFeatures: ['hit-test', 'local-floor'],
+                        optionalFeatures: ['dom-overlay'],
+                        domOverlay: { root: document.getElementById('game-ui') }
+                    }).then((session) => {
+                        console.log('XR session created:', session);
+                        arScene.renderer.xr.setSession(session);
+                    }).catch((err) => {
+                        console.error('Error creating XR session:', err);
+                        showMessage('Failed to start AR session: ' + err.message);
+                    });
+                    return true;
+                }
+                return false;
+            }
+        ];
+        
+        let attemptIndex = 0;
+        const tryNext = () => {
+            if (attemptIndex < attempts.length) {
+                const success = attempts[attemptIndex]();
+                attemptIndex++;
+                if (!success && attemptIndex < attempts.length) {
+                    setTimeout(tryNext, 500);
+                } else if (!success) {
+                    console.error('All AR start attempts failed');
+                    showMessage('Failed to start AR. Check browser console for details.');
+                    startBtn.disabled = false;
+                    startBtn.textContent = 'START AR';
                 }
             }
-        }, 100);
+        };
+        
+        // Start first attempt after a short delay
+        setTimeout(tryNext, 200);
     }
 
     // AR Session Started
@@ -385,11 +524,90 @@ AFRAME.registerComponent('ar-hit-test', {
         requestAnimationFrame(gameLoop);
     }
 
+    // Global function for HTML onclick fallback - will be set after startAR is defined
+    window.startARTest = function() {
+        console.log('=== HTML ONCLICK FIRED ===');
+        const btn = document.getElementById('start-btn');
+        if (btn) {
+            btn.style.background = 'red';
+            setTimeout(() => {
+                btn.style.background = '';
+            }, 500);
+        }
+        // Call the actual startAR function
+        if (window.gameStartAR && typeof window.gameStartAR === 'function') {
+            window.gameStartAR();
+        } else {
+            console.error('startAR function not found! Trying to trigger click event instead.');
+            // Trigger a click event as fallback
+            if (btn) {
+                btn.dispatchEvent(new Event('click', { bubbles: true }));
+            }
+        }
+    };
+
     // Initialize when DOM is ready
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', init);
-    } else {
-        init();
+    function doInit() {
+        console.log('=== DO INIT CALLED ===');
+        console.log('Document ready state:', document.readyState);
+        console.log('Start button exists:', !!document.getElementById('start-btn'));
+        console.log('AR scene exists:', !!document.getElementById('ar-scene'));
+        
+        // Show initialization message
+        const msgEl = document.getElementById('message');
+        if (msgEl) {
+            msgEl.textContent = 'Initializing...';
+            msgEl.classList.add('show');
+            setTimeout(() => {
+                msgEl.classList.remove('show');
+            }, 2000);
+        }
+        
+        try {
+            init();
+            console.log('✓ Initialization complete');
+        } catch (error) {
+            console.error('Error in init:', error);
+            if (msgEl) {
+                msgEl.textContent = 'Initialization error: ' + error.message;
+                msgEl.classList.add('show');
+            }
+        }
     }
+    
+    // Global test function
+    window.testARButton = function() {
+        console.log('=== TESTING AR BUTTON ===');
+        const btn = document.getElementById('start-btn');
+        if (!btn) {
+            console.error('Button not found!');
+            return false;
+        }
+        console.log('Button found:', btn);
+        console.log('Button onclick:', btn.onclick);
+        console.log('Button event listeners:', getEventListeners ? getEventListeners(btn) : 'N/A');
+        
+        // Try to click it programmatically
+        btn.click();
+        return true;
+    };
+
+    if (document.readyState === 'loading') {
+        console.log('Document still loading, waiting for DOMContentLoaded');
+        document.addEventListener('DOMContentLoaded', doInit);
+    } else {
+        console.log('Document already ready, initializing immediately');
+        // Small delay to ensure all scripts are loaded
+        setTimeout(doInit, 100);
+    }
+    
+    // Also try after window load
+    window.addEventListener('load', () => {
+        console.log('Window loaded event fired');
+        if (!state || state.score === undefined) {
+            console.log('State not initialized, trying init again');
+            doInit();
+        }
+    });
 
 })();
