@@ -15,7 +15,7 @@
         <div class="start-content">
             <h1>COIN HUNTER</h1>
             <p>Find and collect floating coins in AR!</p>
-            <button id="start-btn" onclick="console.log('HTML onclick fired'); if(window.startARTest) window.startARTest();">START AR</button>
+            <button id="start-btn">START AR</button>
             <p class="instructions">Walk through coins to collect them</p>
         </div>
     </div>
@@ -51,7 +51,7 @@
         <a-entity id="coins-container"></a-entity>
 
         <!-- Camera (AR mode uses device camera) -->
-        <a-entity id="camera-rig" ar-hit-test>
+        <a-entity id="camera-rig">
             <a-camera id="camera" position="0 1.6 0"></a-camera>
         </a-entity>
 
