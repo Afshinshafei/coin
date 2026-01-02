@@ -6,6 +6,7 @@
     <title>Coin Hunter AR</title>
     <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
     <script src="https://unpkg.com/aframe-extras@7.0.0/dist/aframe-extras.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/webxr-polyfill@latest/build/webxr-polyfill.min.js"></script>
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -31,9 +32,10 @@
     <!-- A-Frame Scene -->
     <a-scene
         id="ar-scene"
-        webxr="requiredFeatures: hit-test, local-floor; optionalFeatures: dom-overlay; overlayElement: #game-ui;"
+        embedded
+        webxr="requiredFeatures: hit-test,local-floor; optionalFeatures: dom-overlay,unbounded; overlayElement:#game-ui"
         renderer="colorManagement: true; physicallyCorrectLights: true;"
-        ar-hit-test="enabled: true; type: footprint;"
+        vr-mode-ui="enabled: true"
         class="hidden"
     >
         <!-- Assets -->
@@ -49,7 +51,7 @@
         <a-entity id="coins-container"></a-entity>
 
         <!-- Camera (AR mode uses device camera) -->
-        <a-entity id="camera-rig">
+        <a-entity id="camera-rig" ar-hit-test>
             <a-camera id="camera" position="0 1.6 0"></a-camera>
         </a-entity>
 
